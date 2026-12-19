@@ -20,7 +20,8 @@ public class LogsService {
     ObjectMapper objectMapper;
     public ResponseEntity<String> LogsIntoFile(String json, String time){
         try {
-            Files.writeString(Path.of("folder path"+time+".log"),json +System.lineSeparator(),
+            Files.createDirectories(Path.of("StoredLogs/"+time+".log").getParent());
+            Files.writeString(Path.of("StoredLogs/"+time+".log"),json +System.lineSeparator(),
                     StandardOpenOption.CREATE,
                     StandardOpenOption.APPEND);
             return ResponseEntity.ok("Logs Saved Successfully");
@@ -32,7 +33,7 @@ public class LogsService {
     public ResponseEntity<List<JsonNode>> FetchLogs(String date){
         List<JsonNode> data;
         try {
-            Stream<String> lines= Files.lines(Path.of("folder path" + date+".log"));
+            Stream<String> lines= Files.lines(Path.of("StoredLogs/" + date+".log"));
                 data=lines.map(line->{
                     try {
                         return objectMapper.readTree(line);
