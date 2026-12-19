@@ -1,7 +1,5 @@
 package org.example.logmanagement.Controller;
 
-
-import jakarta.websocket.server.PathParam;
 import org.example.logmanagement.Service.LogsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -11,6 +9,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 @RestController
@@ -32,5 +31,18 @@ public class LogsController {
     @GetMapping("/log/{date}")
     public ResponseEntity<List<JsonNode>> GetLogs(@PathVariable String date){
         return logsService.FetchLogs(date);
+    }
+
+    @GetMapping("/log/{StartDate}/to/{Enddate}")
+    public ResponseEntity<List<JsonNode>> MultipleLogs(@PathVariable String StartDate,@PathVariable String Enddate){
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("uuuu-MM-dd");
+
+        try {
+            LocalDate date = LocalDate.parse(StartDate, formatter);
+            LocalDate date2 = LocalDate.parse(Enddate, formatter);
+            return logsService.FetchMultipleLogs(date,date2);
+        } catch (DateTimeParseException e) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 }

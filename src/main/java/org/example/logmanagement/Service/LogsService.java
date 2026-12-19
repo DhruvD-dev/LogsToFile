@@ -2,6 +2,7 @@ package org.example.logmanagement.Service;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -9,6 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -32,8 +34,6 @@ public class LogsService {
             synchronized (Cache) {
                 Cache.putIfAbsent(time, new ArrayList<>());
                 Cache.get(time).add(jsonNode);
-            }
-            synchronized (Cache) {
                 if (Cache.size() > 5) {
                     String oldest = Collections.min(Cache.keySet());
                     Cache.remove(oldest);
@@ -46,8 +46,10 @@ public class LogsService {
     }
 
     public ResponseEntity<List<JsonNode>> FetchLogs(String date){
-        if(Cache.containsKey(date)){
-            return ResponseEntity.ok(Cache.get(date));
+        synchronized (Cache) {
+            if (Cache.containsKey(date)) {
+                return ResponseEntity.ok(Cache.get(date));
+            }
         }
         List<JsonNode> data;
         try(Stream<String> lines= Files.lines(Path.of("StoredLogs/" + date+".log"))) {
@@ -62,5 +64,18 @@ public class LogsService {
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
+    }
+
+    public ResponseEntity<List<JsonNode>> FetchMultipleLogs(LocalDate start, LocalDate end){
+        List<JsonNode> logs=new ArrayList<>();
+        while(!start.isAfter(end)){
+            ResponseEntity<List<JsonNode>> responseEntity=this.FetchLogs(start.toString());
+            HttpStatusCode http=responseEntity.getStatusCode();
+            if(http==HttpStatus.OK) {
+                logs.addAll(responseEntity.getBody());
+            }
+            start = start.plusDays(1);
+        }
+        return ResponseEntity.ok(logs);
     }
 }
