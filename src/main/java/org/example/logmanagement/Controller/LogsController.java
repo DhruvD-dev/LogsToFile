@@ -24,9 +24,9 @@ public class LogsController {
 
     @PostMapping("/log")
     public ResponseEntity<String> GettingLogs(@RequestBody JsonNode jsonNode){
-        String time= LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+        String time= LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
         String log = objectMapper.writeValueAsString(jsonNode);
-        return logsService.LogsIntoFile(log,time);
+        return logsService.LogsIntoFile(jsonNode,log,time);
     }
 
     @GetMapping("/log/{date}")

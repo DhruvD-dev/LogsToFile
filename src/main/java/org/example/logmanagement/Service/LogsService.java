@@ -1,6 +1,5 @@
 package org.example.logmanagement.Service;
 
-import ch.qos.logback.core.encoder.EchoEncoder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -10,20 +9,36 @@ import tools.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.stream.Stream;
+
 
 @Service
 public class LogsService {
 
+    private final HashMap<String,List<JsonNode>> Cache=new HashMap<>();
+
     @Autowired
     ObjectMapper objectMapper;
-    public ResponseEntity<String> LogsIntoFile(String json, String time){
+    public ResponseEntity<String> LogsIntoFile(JsonNode jsonNode,String json, String time){
         try {
             Files.createDirectories(Path.of("StoredLogs/"+time+".log").getParent());
             Files.writeString(Path.of("StoredLogs/"+time+".log"),json +System.lineSeparator(),
                     StandardOpenOption.CREATE,
                     StandardOpenOption.APPEND);
+            synchronized (Cache) {
+                Cache.putIfAbsent(time, new ArrayList<>());
+                Cache.get(time).add(jsonNode);
+            }
+            synchronized (Cache) {
+                if (Cache.size() > 5) {
+                    String oldest = Collections.min(Cache.keySet());
+                    Cache.remove(oldest);
+                }
+            }
             return ResponseEntity.ok("Logs Saved Successfully");
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.EXPECTATION_FAILED).body(e.toString());
@@ -31,9 +46,11 @@ public class LogsService {
     }
 
     public ResponseEntity<List<JsonNode>> FetchLogs(String date){
+        if(Cache.containsKey(date)){
+            return ResponseEntity.ok(Cache.get(date));
+        }
         List<JsonNode> data;
-        try {
-            Stream<String> lines= Files.lines(Path.of("StoredLogs/" + date+".log"));
+        try(Stream<String> lines= Files.lines(Path.of("StoredLogs/" + date+".log"))) {
                 data=lines.map(line->{
                     try {
                         return objectMapper.readTree(line);
@@ -41,7 +58,7 @@ public class LogsService {
                         throw new RuntimeException(e);
                     }
                 }).toList();
-                return ResponseEntity.status(HttpStatus.FOUND).body(data);
+                return ResponseEntity.status(HttpStatus.OK).body(data);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
